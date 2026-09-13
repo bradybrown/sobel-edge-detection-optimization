@@ -1,0 +1,12 @@
+# Compiled Output
+sobel
+*.o
+*.exe
+
+
+# Video Files
+*.mp4
+
+
+# Misc
+build/
