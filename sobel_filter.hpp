@@ -25,8 +25,8 @@ constexpr int sobel_Gy[3][3] {
 
 
 
-cv::Mat applySobel(cv::Mat &frame);
+cv::Mat applySobel(const cv::Mat &frame);
 
-cv::Mat makeGrayscale(cv::Mat &coloredFrame);
+cv::Mat makeGrayscale(const cv::Mat &coloredFrame);
 
 #endif

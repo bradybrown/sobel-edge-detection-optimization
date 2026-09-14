@@ -1,5 +1,8 @@
 CXX      := g++
-TARGET   := lab2_sobel
+TARGET_NAME := lab2_sobel
+
+BUILD_DIR := build
+TARGET    := $(BUILD_DIR)/$(TARGET_NAME)
 
 CPPFLAGS := $(shell pkg-config --cflags opencv4)
 CXXFLAGS := -std=c++17 -O0 -Wall -Wextra
@@ -12,8 +15,13 @@ HEADERS  := $(wildcard *.hpp)
 
 all: $(TARGET)
 
-$(TARGET): $(SRCS) $(HEADERS)
-	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $@ $(LDLIBS)
+$(TARGET): $(SRCS) $(HEADERS) | $(BUILD_DIR)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(SRCS) -o $(TARGET) $(LDLIBS)
 
+# Rule to create the build folder if it doesn't exist
+$(BUILD_DIR):
+	mkdir -p $(BUILD_DIR)
+
+# Cleans up the entire build directory in one command
 clean:
-	rm -f $(TARGET)
+	rm -rf $(BUILD_DIR)

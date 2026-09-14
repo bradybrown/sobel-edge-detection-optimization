@@ -29,7 +29,7 @@
     
     Returns an image that is (W-2) * (H-2). Smaller than the original resolution. 
 */
-cv::Mat applySobel(cv::Mat &frame) {
+cv::Mat applySobel(const cv::Mat &frame) {
     CV_Assert(frame.type() == CV_8UC1); // First check that the frame is grayscale
 
     int newRows = frame.rows - 2;
@@ -70,11 +70,11 @@ cv::Mat applySobel(cv::Mat &frame) {
     
     Returns a 1 channel cv::Mat object 
 */
-cv::Mat makeGrayscale(cv::Mat &coloredFrame) {
+cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
     CV_Assert(coloredFrame.type() == CV_8UC3); // First check that the frame is BGR
 
     
-    cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, static_cast<cv::Scalar>(0));
+    cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
 
      for (int y = 0; y < coloredFrame.rows; y++) {
         for (int x = 0; x < coloredFrame.cols; x++) {
