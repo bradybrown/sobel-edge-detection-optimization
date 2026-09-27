@@ -6,10 +6,10 @@
 #include <opencv2/opencv.hpp>
 
 
-// Grayscale constants
-constexpr float grayscale_R = 0.2126;
-constexpr float grayscale_G = 0.7152;
-constexpr float grayscale_B = 0.0722;
+// Grayscale constants (Fixed Point Approximations)
+constexpr uint8_t grayscale_R = 54;
+constexpr uint8_t grayscale_G = 183;
+constexpr uint8_t grayscale_B = 18;
 
 
 // Sobel Filter 3x3 neighborhood
