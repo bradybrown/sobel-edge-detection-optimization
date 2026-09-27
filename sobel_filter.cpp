@@ -52,10 +52,9 @@ cv::Mat applySobel(const cv::Mat &frame) {
                 }
             }
 
-            float gradient_magnitude = std::sqrt(static_cast<float>((sumX * sumX) + (sumY * sumY)));
-            int clamped = static_cast<int>(std::round(gradient_magnitude));
-            clamped = std::clamp(clamped, 0, 255);
-
+            int gradient_magnitude = std::abs(sumX) + std::abs(sumY);
+            int clamped = std::clamp(gradient_magnitude, 0, 255);
+            
             sobelFrame.at<uchar>(y, x) = static_cast<uchar>(clamped);
         }
     } 
@@ -83,8 +82,10 @@ cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
             uchar green = pixel[1];
             uchar red = pixel[2];
 
-            float gray_pixel = grayscale_R * red + grayscale_G * green + grayscale_B * blue;
-            grayFrame.at<uchar>(y,x) = static_cast<uchar>(gray_pixel);
+            uint16_t intermediate_gray_pixel = grayscale_R * red + grayscale_G * green + grayscale_B * blue;
+            
+            // Divide intermed value by 256 by shifting. Now it can fit into into a byte
+            grayFrame.at<uchar>(y,x) = static_cast<uchar>(intermediate_gray_pixel >> 8);
         }
     }
     

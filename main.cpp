@@ -50,7 +50,7 @@ int main(void) {
         std::cout << std::fixed << std::setprecision(3); // Only track 4 decimal points of precision
         std::cout << "FPS: " << FPS << "\n-------------------------------" << std::endl;
 
-        imshow("Lab2: Sobel Filter Output", processedFrame);
+        imshow("Lab3: Sobel Filter Output", processedFrame);
 
         // Add to the total values after displaying the latest frame
         ++num_frames_processed;
