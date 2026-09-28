@@ -1,5 +1,5 @@
 CXX      := g++
-TARGET_NAME := lab2_sobel
+TARGET_NAME := lab4_sobel
 
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/$(TARGET_NAME)
@@ -21,6 +21,10 @@ $(TARGET): $(SRCS) $(HEADERS) | $(BUILD_DIR)
 # Rule to create the build folder if it doesn't exist
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
+
+traversal: traversal.cpp | $(BUILD_DIR)
+	$(CXX) $(CXXFLAGS) traversal.cpp -o $(BUILD_DIR)/trav
+
 
 # Cleans up the entire build directory in one command
 clean:
