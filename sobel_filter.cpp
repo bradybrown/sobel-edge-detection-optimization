@@ -32,6 +32,7 @@
 cv::Mat applySobel(const cv::Mat &frame) {
     CV_Assert(frame.type() == CV_8UC1); // First check that the frame is grayscale
 
+    // TODO: Could put these in the for loop instead of creating new vars
     int newRows = frame.rows - 2;
     int newCols = frame.cols - 2;
 
@@ -63,6 +64,48 @@ cv::Mat applySobel(const cv::Mat &frame) {
 
 }
 
+// Part 3: Using ptrs instead of .at
+cv::Mat applySobelPtr(const cv::Mat &frame) {
+    CV_Assert(frame.type() == CV_8UC1); // First check that the frame is grayscale
+
+    // TODO: Could put these in the for loop instead of creating new vars
+    int newRows = frame.rows - 2;
+    int newCols = frame.cols - 2;
+
+    cv::Mat sobelFrame(newRows, newCols, CV_8UC1, static_cast<cv::Scalar>(0));
+
+    // Operate on (almost) every pixel: output resolution = (w-2)(h-2)
+    for (int y = 0; y < newRows; y++) {
+        uchar *outputPtr = sobelFrame.ptr<uchar>(y);
+
+        for (int x = 0; x < newCols; x++) {
+            int sumX = 0; 
+            int sumY = 0;
+            
+            for (int dy = 0; dy < 3; dy++) {
+                
+                const uchar *inputPtr = frame.ptr<uchar>(y + dy);
+                
+                for(int dx = 0; dx < 3; dx++) {
+                    // For each pixel in the 3x3 neighborhood, apply the filter
+                    uchar pixel = inputPtr[x + dx];
+
+                    sumX += pixel * sobel_Gx[dy][dx];
+                    sumY += pixel * sobel_Gy[dy][dx];
+                }
+            }
+
+            int gradient_magnitude = std::abs(sumX) + std::abs(sumY);
+            int clamped = std::clamp(gradient_magnitude, 0, 255);
+            
+            outputPtr[x] = static_cast<uchar>(clamped);
+        }
+    } 
+
+    return sobelFrame;
+
+}
+
 /* 
     Converts the colored frame into a grayscale one with the BGR values having 
     a varied impact on the translated gray pixel. 
@@ -72,7 +115,6 @@ cv::Mat applySobel(const cv::Mat &frame) {
 cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
     CV_Assert(coloredFrame.type() == CV_8UC3); // First check that the frame is BGR
 
-    
     cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
 
      for (int y = 0; y < coloredFrame.rows; y++) {
@@ -91,4 +133,137 @@ cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
     
      
     return grayFrame;
+}
+
+// Part 3: Using ptrs instead of .at
+cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame) {
+    CV_Assert(coloredFrame.type() == CV_8UC3); // First check that the frame is BGR
+
+    cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
+
+     for (int y = 0; y < coloredFrame.rows; y++) {
+        cv::Vec3b *row_ptr = coloredFrame.ptr<cv::Vec3b>(x);
+
+        cv::Vec3b *row_ptr = grayFrame.ptr<cv::Vec3b>(x);
+        
+        for (int x = 0; x < coloredFrame.cols; x++) {
+            cv::Vec3b pixel = row_ptr[x];
+            uchar blue = pixel[0];
+            uchar green = pixel[1];
+            uchar red = pixel[2];
+
+            uint16_t intermediate_gray_pixel = grayscale_R * red + grayscale_G * green + grayscale_B * blue;
+            
+            // Divide intermed value by 256 by shifting. Now it can fit into into a byte
+            grayFrame[x] = static_cast<uchar>(intermediate_gray_pixel >> 8);
+        }
+    }
+    
+     
+    return grayFrame;
+}
+
+
+
+// Part 5 Streaming 3 rows at a time to convert colored to sobel on loop 
+cv::Mat streamColorToSobel(const cv::Mat& coloredFrame)
+{
+    CV_Assert(coloredFrame.type() == CV_8UC3);
+    CV_Assert(coloredFrame.rows >= 3);
+    CV_Assert(coloredFrame.cols >= 3);
+
+    int newRows = coloredFrame.rows - 2;
+    int newCols = coloredFrame.cols - 2;
+
+    // Final Sobel output
+    cv::Mat sobelFrame(newRows, newCols, CV_8UC1);
+
+    // Temporary storage: exactly three complete grayscale rows
+    cv::Mat grayRows(3, coloredFrame.cols, CV_8UC1);
+
+    // Convert one color row into one of the three grayscale buffers
+    auto convertRowToGray = [&](int colorRow, int bufferRow)
+    {
+        const cv::Vec3b* row_ptr =
+            coloredFrame.ptr<cv::Vec3b>(colorRow);
+
+        uchar* grayFrame =
+            grayRows.ptr<uchar>(bufferRow);
+
+        for (int x = 0; x < coloredFrame.cols; x++)
+        {
+            cv::Vec3b pixel = row_ptr[x];
+
+            uchar blue = pixel[0];
+            uchar green = pixel[1];
+            uchar red = pixel[2];
+
+            uint16_t intermediate_gray_pixel =
+                grayscale_R * red +
+                grayscale_G * green +
+                grayscale_B * blue;
+
+            // Divide by 256 using a right shift
+            grayFrame[x] =
+                static_cast<uchar>(
+                    intermediate_gray_pixel >> 8
+                );
+        }
+    };
+
+    // Sobel initially needs grayscale rows 0, 1, and 2
+    convertRowToGray(0, 0);
+    convertRowToGray(1, 1);
+    convertRowToGray(2, 2);
+
+    for (int y = 0; y < newRows; y++)
+    {
+        // Determine which buffer currently contains each needed row
+        int topSlot = y % 3;
+        int middleSlot = (y + 1) % 3;
+        int bottomSlot = (y + 2) % 3;
+
+        const uchar* grayRowPtrs[3] =
+        {
+            grayRows.ptr<uchar>(topSlot),
+            grayRows.ptr<uchar>(middleSlot),
+            grayRows.ptr<uchar>(bottomSlot)
+        };
+
+        uchar* outputPtr = sobelFrame.ptr<uchar>(y);
+
+        for (int x = 0; x < newCols; x++)
+        {
+            int sumX = 0;
+            int sumY = 0;
+
+            for (int dy = 0; dy < 3; dy++)
+            {
+                for (int dx = 0; dx < 3; dx++)
+                {
+                    uchar pixel = grayRowPtrs[dy][x + dx];
+
+                    sumX += pixel * sobel_Gx[dy][dx];
+                    sumY += pixel * sobel_Gy[dy][dx];
+                }
+            }
+
+            int gradient_magnitude = std::abs(sumX) + std::abs(sumY);
+
+            int clamped = std::clamp(gradient_magnitude, 0, 255);
+
+            outputPtr[x] = static_cast<uchar>(clamped);
+        }
+
+        // The oldest grayscale row has received its final use.
+        // Replace it with the next required grayscale row.
+        int nextColorRow = y + 3;
+
+        if (nextColorRow < coloredFrame.rows)
+        {
+            convertRowToGray(nextColorRow, topSlot);
+        }
+    }
+
+    return sobelFrame;
 }
