@@ -10,3 +10,4 @@ sobel
 
 # Misc
 build/
+*.txt
