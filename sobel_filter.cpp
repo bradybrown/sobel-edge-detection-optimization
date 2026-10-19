@@ -142,12 +142,12 @@ cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame) {
     cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
 
      for (int y = 0; y < coloredFrame.rows; y++) {
-        cv::Vec3b *row_ptr = coloredFrame.ptr<cv::Vec3b>(x);
+        const cv::Vec3b *color_row_ptr = coloredFrame.ptr<cv::Vec3b>(y);
 
-        cv::Vec3b *row_ptr = grayFrame.ptr<cv::Vec3b>(x);
+        uchar *gray_row_ptr = grayFrame.ptr<uchar>(y);
         
         for (int x = 0; x < coloredFrame.cols; x++) {
-            cv::Vec3b pixel = row_ptr[x];
+            cv::Vec3b pixel = color_row_ptr[x];
             uchar blue = pixel[0];
             uchar green = pixel[1];
             uchar red = pixel[2];
@@ -155,7 +155,7 @@ cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame) {
             uint16_t intermediate_gray_pixel = grayscale_R * red + grayscale_G * green + grayscale_B * blue;
             
             // Divide intermed value by 256 by shifting. Now it can fit into into a byte
-            grayFrame[x] = static_cast<uchar>(intermediate_gray_pixel >> 8);
+            gray_row_ptr[x] = static_cast<uchar>(intermediate_gray_pixel >> 8);
         }
     }
     
