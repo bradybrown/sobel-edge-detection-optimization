@@ -8,10 +8,10 @@ CPPFLAGS := $(shell pkg-config --cflags opencv4)
 CXXFLAGS := -std=c++17 -O0 -Wall -Wextra
 LDLIBS   := $(shell pkg-config --libs opencv4)
 
-SRCS     := $(wildcard *.cpp)
+SRCS := $(filter-out traversal.cpp,$(wildcard *.cpp))
 HEADERS  := $(wildcard *.hpp)
 
-.PHONY: all clean
+.PHONY: all clean traversal
 
 all: $(TARGET)
 
