@@ -15,6 +15,7 @@
  *      
 *************************************************************************/
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <iostream>
@@ -24,19 +25,23 @@
 
 
 
+// Lab 4: Historical return descriptions now refer to the caller-owned output.
 /* 
     Applies the sobel filter.
     
     Returns an image that is (W-2) * (H-2). Smaller than the original resolution. 
 */
-cv::Mat applySobel(const cv::Mat &frame) {
+// Lab 4, Part 1: Caller supplies the reusable output buffer.
+void applySobel(const cv::Mat &frame, cv::Mat &sobelFrame) {
     CV_Assert(frame.type() == CV_8UC1); // First check that the frame is grayscale
 
     // TODO: Could put these in the for loop instead of creating new vars
     int newRows = frame.rows - 2;
     int newCols = frame.cols - 2;
 
-    cv::Mat sobelFrame(newRows, newCols, CV_8UC1, static_cast<cv::Scalar>(0));
+    CV_Assert(newRows > 0 && newCols > 0);
+    CV_Assert(sobelFrame.type() == CV_8UC1 &&
+              sobelFrame.rows == newRows && sobelFrame.cols == newCols);
 
     // Operate on (almost) every pixel: output resolution = (w-2)(h-2)
     for (int y = 0; y < newRows; y++) {
@@ -60,23 +65,32 @@ cv::Mat applySobel(const cv::Mat &frame) {
         }
     } 
 
-    return sobelFrame;
+    // Output has been written into the caller-owned reusable buffer.
 
 }
 
 // Part 3: Using ptrs instead of .at
-cv::Mat applySobelPtr(const cv::Mat &frame) {
+void applySobelPtr(const cv::Mat &frame, cv::Mat &sobelFrame) {
     CV_Assert(frame.type() == CV_8UC1); // First check that the frame is grayscale
 
     // TODO: Could put these in the for loop instead of creating new vars
     int newRows = frame.rows - 2;
     int newCols = frame.cols - 2;
 
-    cv::Mat sobelFrame(newRows, newCols, CV_8UC1, static_cast<cv::Scalar>(0));
+    CV_Assert(newRows > 0 && newCols > 0);
+    CV_Assert(sobelFrame.type() == CV_8UC1 &&
+              sobelFrame.rows == newRows && sobelFrame.cols == newCols);
 
     // Operate on (almost) every pixel: output resolution = (w-2)(h-2)
     for (int y = 0; y < newRows; y++) {
         uchar *outputPtr = sobelFrame.ptr<uchar>(y);
+        // Lab 4, Part 3: Obtain each neighborhood row once per output row.
+        // ptr() respects the input Mat's stride, including padded/ROI images.
+        const uchar *inputRows[3] = {
+            frame.ptr<uchar>(y),
+            frame.ptr<uchar>(y + 1),
+            frame.ptr<uchar>(y + 2)
+        };
 
         for (int x = 0; x < newCols; x++) {
             int sumX = 0; 
@@ -84,7 +98,7 @@ cv::Mat applySobelPtr(const cv::Mat &frame) {
             
             for (int dy = 0; dy < 3; dy++) {
                 
-                const uchar *inputPtr = frame.ptr<uchar>(y + dy);
+                const uchar *inputPtr = inputRows[dy];
                 
                 for(int dx = 0; dx < 3; dx++) {
                     // For each pixel in the 3x3 neighborhood, apply the filter
@@ -102,7 +116,7 @@ cv::Mat applySobelPtr(const cv::Mat &frame) {
         }
     } 
 
-    return sobelFrame;
+    // Output has been written into the caller-owned reusable buffer.
 
 }
 
@@ -112,10 +126,12 @@ cv::Mat applySobelPtr(const cv::Mat &frame) {
     
     Returns a 1 channel cv::Mat object 
 */
-cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
+// Lab 4, Part 1: Original fixed-point arithmetic, with reusable storage.
+void makeGrayscale(const cv::Mat &coloredFrame, cv::Mat &grayFrame) {
     CV_Assert(coloredFrame.type() == CV_8UC3); // First check that the frame is BGR
 
-    cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
+    CV_Assert(grayFrame.type() == CV_8UC1 &&
+              grayFrame.size() == coloredFrame.size());
 
      for (int y = 0; y < coloredFrame.rows; y++) {
         for (int x = 0; x < coloredFrame.cols; x++) {
@@ -132,14 +148,15 @@ cv::Mat makeGrayscale(const cv::Mat &coloredFrame) {
     }
     
      
-    return grayFrame;
+    // Output has been written into the caller-owned reusable buffer.
 }
 
 // Part 3: Using ptrs instead of .at
-cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame) {
+void makeGrayscalePtr(const cv::Mat &coloredFrame, cv::Mat &grayFrame) {
     CV_Assert(coloredFrame.type() == CV_8UC3); // First check that the frame is BGR
 
-    cv::Mat grayFrame(coloredFrame.rows, coloredFrame.cols,  CV_8UC1, cv::Scalar(0));
+    CV_Assert(grayFrame.type() == CV_8UC1 &&
+              grayFrame.size() == coloredFrame.size());
 
      for (int y = 0; y < coloredFrame.rows; y++) {
         const cv::Vec3b *color_row_ptr = coloredFrame.ptr<cv::Vec3b>(y);
@@ -160,13 +177,47 @@ cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame) {
     }
     
      
-    return grayFrame;
+    // Output has been written into the caller-owned reusable buffer.
 }
 
 
 
+// Lab 4, Part 5: Ordinary helper function, not a lambda.
+// Convert one color row into one of the three grayscale buffers
+static void convertRowToGray(const cv::Mat& coloredFrame, cv::Mat& grayRows,
+                             int colorRow, int bufferRow)
+{
+    const cv::Vec3b* row_ptr =
+        coloredFrame.ptr<cv::Vec3b>(colorRow);
+
+    uchar* grayFrame =
+        grayRows.ptr<uchar>(bufferRow);
+
+    for (int x = 0; x < coloredFrame.cols; x++)
+    {
+        cv::Vec3b pixel = row_ptr[x];
+
+        uchar blue = pixel[0];
+        uchar green = pixel[1];
+        uchar red = pixel[2];
+
+        uint16_t intermediate_gray_pixel =
+            grayscale_R * red +
+            grayscale_G * green +
+            grayscale_B * blue;
+
+        // Divide by 256 using a right shift
+        grayFrame[x] =
+            static_cast<uchar>(
+                intermediate_gray_pixel >> 8
+            );
+    }
+}
+
+
 // Part 5 Streaming 3 rows at a time to convert colored to sobel on loop 
-cv::Mat streamColorToSobel(const cv::Mat& coloredFrame)
+void streamColorToSobel(const cv::Mat& coloredFrame,
+                        cv::Mat& sobelFrame, cv::Mat& grayRows)
 {
     CV_Assert(coloredFrame.type() == CV_8UC3);
     CV_Assert(coloredFrame.rows >= 3);
@@ -176,45 +227,17 @@ cv::Mat streamColorToSobel(const cv::Mat& coloredFrame)
     int newCols = coloredFrame.cols - 2;
 
     // Final Sobel output
-    cv::Mat sobelFrame(newRows, newCols, CV_8UC1);
+    CV_Assert(sobelFrame.type() == CV_8UC1 &&
+              sobelFrame.rows == newRows && sobelFrame.cols == newCols);
 
     // Temporary storage: exactly three complete grayscale rows
-    cv::Mat grayRows(3, coloredFrame.cols, CV_8UC1);
-
-    // Convert one color row into one of the three grayscale buffers
-    auto convertRowToGray = [&](int colorRow, int bufferRow)
-    {
-        const cv::Vec3b* row_ptr =
-            coloredFrame.ptr<cv::Vec3b>(colorRow);
-
-        uchar* grayFrame =
-            grayRows.ptr<uchar>(bufferRow);
-
-        for (int x = 0; x < coloredFrame.cols; x++)
-        {
-            cv::Vec3b pixel = row_ptr[x];
-
-            uchar blue = pixel[0];
-            uchar green = pixel[1];
-            uchar red = pixel[2];
-
-            uint16_t intermediate_gray_pixel =
-                grayscale_R * red +
-                grayscale_G * green +
-                grayscale_B * blue;
-
-            // Divide by 256 using a right shift
-            grayFrame[x] =
-                static_cast<uchar>(
-                    intermediate_gray_pixel >> 8
-                );
-        }
-    };
+    CV_Assert(grayRows.type() == CV_8UC1 &&
+              grayRows.rows == 3 && grayRows.cols == coloredFrame.cols);
 
     // Sobel initially needs grayscale rows 0, 1, and 2
-    convertRowToGray(0, 0);
-    convertRowToGray(1, 1);
-    convertRowToGray(2, 2);
+    convertRowToGray(coloredFrame, grayRows, 0, 0);
+    convertRowToGray(coloredFrame, grayRows, 1, 1);
+    convertRowToGray(coloredFrame, grayRows, 2, 2);
 
     for (int y = 0; y < newRows; y++)
     {
@@ -261,9 +284,9 @@ cv::Mat streamColorToSobel(const cv::Mat& coloredFrame)
 
         if (nextColorRow < coloredFrame.rows)
         {
-            convertRowToGray(nextColorRow, topSlot);
+            convertRowToGray(coloredFrame, grayRows, nextColorRow, topSlot);
         }
     }
 
-    return sobelFrame;
+    // Output has been written into the caller-owned reusable buffer.
 }

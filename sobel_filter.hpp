@@ -3,6 +3,7 @@
 
 
 
+#include <cstdint>
 #include <opencv2/opencv.hpp>
 
 
@@ -24,14 +25,16 @@ constexpr int sobel_Gy[3][3] {
     { 1,  2,  1}};
 
 
-cv::Mat makeGrayscale(const cv::Mat &coloredFrame);
-cv::Mat applySobel(const cv::Mat &frame);
+// Lab 4, Part 1: Preallocate all destination buffers before timing.
+void makeGrayscale(const cv::Mat &coloredFrame, cv::Mat &grayFrame);
+void applySobel(const cv::Mat &frame, cv::Mat &sobelFrame);
 
 // Lab 4: Part 3
-cv::Mat makeGrayscalePtr(const cv::Mat &coloredFrame);
-cv::Mat applySobelPtr(const cv::Mat &frame);
+void makeGrayscalePtr(const cv::Mat &coloredFrame, cv::Mat &grayFrame);
+void applySobelPtr(const cv::Mat &frame, cv::Mat &sobelFrame);
 
 // Lab 4: Part 5
-cv::Mat streamColorToSobel(const cv::Mat& coloredFrame);
+void streamColorToSobel(const cv::Mat& coloredFrame,
+                        cv::Mat& sobelFrame, cv::Mat& grayRows);
 
 #endif
