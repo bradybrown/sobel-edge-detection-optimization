@@ -1,186 +1,194 @@
 #include "sobel_filter.hpp"
 #include "benchmark_utils.hpp"
 
-#include <math.h>
 #include <chrono>
+#include <iomanip>
+#include <iostream>
 
-// Change these settings here; no command-line arguments are needed.
+// Change these settings here.
 std::string video_name = "bbb_4k_60fps.mp4";
-const int start_frame = 120 * 60; // 2 minutes * 60 seconds/minute * 60 FPS = 7200
-const int frames_to_process = 60;
-const bool show_video = false; // Set true to display both edge images.
 
-// Lab 4, Parts 1, 5 and 6: Full-frame baseline versus three-row streaming.
+const int start_frame = 120 * 60; // Two minutes into a 60 FPS video
+const int frames_to_process = 60;
+const bool show_video = false;
+
+const int width = 3840;
+const int height = 2160;
+
 int main(void) {
     using Clock = std::chrono::steady_clock;
-    int widths[3] = {640, 1280, 3840};
-    int heights[3] = {480, 720, 2160};
-    bool all_outputs_match = true;
-    bool stop = false;
 
-    for (int resolution = 0; resolution < 3; resolution++) {
-        int width = widths[resolution];
-        int height = heights[resolution];
-        cv::Size input_size(width, height);
+    cv::VideoCapture cap(video_name);
 
-        cv::VideoCapture cap(video_name);
-        if (!cap.isOpened()) {
-            std::cout << "Error: Could not open video file." << std::endl;
-            return 1;
+    if (!cap.isOpened()) {
+        std::cout << "Error: Could not open video file." << std::endl;
+        return 1;
+    }
+
+    // Seek before timing so we avoid the black opening scene.
+    if (!cap.set(cv::CAP_PROP_POS_FRAMES, start_frame)) {
+        std::cout << "Error: Could not seek to the starting frame."
+                  << std::endl;
+        return 1;
+    }
+
+    // Lab 5: Allocate reusable buffers before timing.
+    cv::Mat coloredFrame;
+    cv::Mat resizedFrame(height, width, CV_8UC3);
+    cv::Mat grayFrame(height, width, CV_8UC1);
+    cv::Mat processedFrame(height - 2, width - 2, CV_8UC1);
+
+    // Extra buffers for an untimed correctness check.
+    cv::Mat referenceGray(height, width, CV_8UC1);
+    cv::Mat referenceEdges(height - 2, width - 2, CV_8UC1);
+
+    int num_frames_processed = 0;
+
+    double total_gray_ms = 0.0;
+    double total_sobel_ms = 0.0;
+    double total_elapsed_ms = 0.0;
+
+    bool outputs_match = true;
+
+    while (num_frames_processed < frames_to_process) {
+        bool success = cap.read(coloredFrame);
+
+        if (!success) {
+            std::cout << "\nReached the end of the video." << std::endl;
+            break;
         }
 
-        // Lab 4: Begin at the same two-minute scene for every resolution.
-        // This frame number assumes the supplied BBB video is 60 FPS.
-        // Seeking happens BEFORE timing; cap.read() reads from here onward.
-        if (!cap.set(cv::CAP_PROP_POS_FRAMES, start_frame)) {
-            std::cout << "Error: Could not seek to frame " << start_frame << std::endl;
-            return 1;
-        }
-        std::cout << "\nResolution: " << width << " x " << height
-                  << " | Starting frame: " << start_frame << std::endl;
+        CV_Assert(coloredFrame.type() == CV_8UC3);
 
-        // Lab 4, Part 1: Allocate once, then reuse these buffers for every frame.
-        cv::Mat coloredFrame;
-        cv::Mat resizedFrame(height, width, CV_8UC3);
-        cv::Mat grayFrame(height, width, CV_8UC1);
-        cv::Mat processedFrame(height - 2, width - 2, CV_8UC1);
-        cv::Mat streamedFrame(height - 2, width - 2, CV_8UC1);
-        cv::Mat grayRows(3, width, CV_8UC1);
+        // Capture and resizing are outside the measured region.
+        cv::resize(
+            coloredFrame,
+            resizedFrame,
+            cv::Size(width, height),
+            0,
+            0,
+            cv::INTER_LINEAR
+        );
 
-        // These two extra buffers check the pointer baseline against .at().
-        cv::Mat referenceGray(height, width, CV_8UC1);
-        cv::Mat referenceEdges(height - 2, width - 2, CV_8UC1);
-
-        int num_frames_processed = 0;
-        double total_baseline_ms = 0.0;
-        double total_stream_ms = 0.0;
-        Difference total_difference;
-
-        while (num_frames_processed < frames_to_process) {
-            bool success = cap.read(coloredFrame);
-            if (!success) {
-                std::cout << "\nReached the end of the video." << std::endl;
-                break;
-            }
-            CV_Assert(coloredFrame.type() == CV_8UC3);
-            // Resizing is preparation, so it is outside the processing timers.
-            cv::resize(coloredFrame, resizedFrame, input_size, 0, 0, cv::INTER_LINEAR);
-
-            if (num_frames_processed == 0) {
-                // Warm up both pipelines twice, without recording their times.
-                for (int warmup = 0; warmup < 2; warmup++) {
-                    makeGrayscalePtr(resizedFrame, grayFrame);
-                    applySobelPtr(grayFrame, processedFrame);
-                    streamColorToSobel(resizedFrame, streamedFrame, grayRows);
-                }
-            }
-
-            double baseline_frame_ms = 0.0;
-            double stream_frame_ms = 0.0;
-
-            // Run both versions on THIS SAME FRAME before reading another frame.
-            // Even frames: baseline first. Odd frames: streaming first.
-            // Swapping the order helps avoid always giving one version an advantage.
-            for (int run = 0; run < 2; run++) {
-                int implementation = (num_frames_processed + run) % 2;
-
-                if (implementation == 0) {
-                    // Lab 4, Part 1: Time the complete baseline pipeline.
-                    auto start_baseline = Clock::now();
-                    makeGrayscalePtr(resizedFrame, grayFrame);
-                    applySobelPtr(grayFrame, processedFrame);
-                    auto end_baseline = Clock::now();
-
-                    baseline_frame_ms = std::chrono::duration<double, std::milli>(
-                        end_baseline - start_baseline).count();
-                } else {
-                    // Lab 4, Part 5: Time the complete streaming pipeline.
-                    auto start_stream = Clock::now();
-                    streamColorToSobel(resizedFrame, streamedFrame, grayRows);
-                    auto end_stream = Clock::now();
-
-                    stream_frame_ms = std::chrono::duration<double, std::milli>(
-                        end_stream - start_stream).count();
-                }
-            }
-
-            // Lab 4, Part 6: Compare every output, outside the timed region.
-            Difference frame_difference = compareOutputs(processedFrame, streamedFrame);
-            total_difference.pixels += frame_difference.pixels;
-            total_difference.maximum = std::max(total_difference.maximum, frame_difference.maximum);
-
-            if (num_frames_processed == 0) {
-                // Preserve the original .at() output for an additional baseline check.
-                makeGrayscale(resizedFrame, referenceGray);
-                applySobel(referenceGray, referenceEdges);
-                Difference gray_difference = compareOutputs(referenceGray, grayFrame);
-                Difference edge_difference = compareOutputs(referenceEdges, processedFrame);
-                if (gray_difference.pixels == 0 && edge_difference.pixels == 0) {
-                    std::cout << ".at()/pointer reference check: PASS\n";
-                } else {
-                    std::cout << ".at()/pointer reference check: FAIL\n";
-                    all_outputs_match = false;
-                }
-            }
-
-            std::cout << std::fixed << std::setprecision(3); // Only track 4 decimal points of precision
-            // Original comment retained: setprecision(3) actually prints 3 decimals.
-            if (show_video) {
-                double baseline_FPS = 1000.0 / baseline_frame_ms;
-                double stream_FPS = 1000.0 / stream_frame_ms;
-                std::cout << "Baseline FPS: " << baseline_FPS
-                          << "\tStreaming FPS: " << stream_FPS << std::endl;
-                cv::imshow("Lab4: Full-frame Sobel", processedFrame);
-                cv::imshow("Lab4: Three-row streaming Sobel", streamedFrame);
-            }
-
-            // Add to the total values after displaying the latest frame
-            num_frames_processed++;
-            total_baseline_ms += baseline_frame_ms;
-            total_stream_ms += stream_frame_ms;
-
-            if (show_video && cv::waitKey(1) >= 0) {
-                stop = true;
-                break;
-            }
-        }
-
+        // Warm up the pipeline before the first measured frame.
         if (num_frames_processed == 0) {
-            std::cout << "Error: No frames decoded at the requested starting point.\n";
-            return 1;
+            for (int warmup = 0; warmup < 2; warmup++) {
+                makeGrayscalePtr(resizedFrame, grayFrame);
+                applySobelPtr(grayFrame, processedFrame);
+            }
         }
 
-        // Print avg values for FPS Gray and sobel
-        // Lab 4: Each reported time includes BOTH grayscale and Sobel processing.
-        std::uint64_t output_pixels = std::uint64_t(width - 2) * (height - 2);
-        std::uint64_t input_pixels = std::uint64_t(width) * height;
-        std::cout << "Frames per implementation: " << num_frames_processed << '\n';
-        printTiming("Baseline (full-frame pointers)", total_baseline_ms,
-                    num_frames_processed, output_pixels, total_baseline_ms);
-        printTiming("Streaming (three rows)", total_stream_ms,
-                    num_frames_processed, output_pixels, total_baseline_ms);
-        printDifference(total_difference);
-        if (total_difference.pixels != 0) {
-            all_outputs_match = false;
+        // Lab 5: Measure grayscale and Sobel separately.
+        // The middle timestamp ends grayscale and begins Sobel.
+        auto start_gray = Clock::now();
+
+        makeGrayscalePtr(resizedFrame, grayFrame);
+
+        auto end_gray = Clock::now();
+
+        applySobelPtr(grayFrame, processedFrame);
+
+        auto end_sobel = Clock::now();
+
+        // Calculate durations after both processing stages finish.
+        double gray_frame_ms =
+            std::chrono::duration<double, std::milli>(
+                end_gray - start_gray
+            ).count();
+
+        double sobel_frame_ms =
+            std::chrono::duration<double, std::milli>(
+                end_sobel - end_gray
+            ).count();
+
+        double frame_elapsed_ms =
+            std::chrono::duration<double, std::milli>(
+                end_sobel - start_gray
+            ).count();
+
+        // Check the first measured frame against the .at() implementation.
+        // This check is outside the timed region.
+        if (num_frames_processed == 0) {
+            makeGrayscale(resizedFrame, referenceGray);
+            applySobel(referenceGray, referenceEdges);
+
+            Difference gray_difference =
+                compareOutputs(referenceGray, grayFrame);
+
+            Difference sobel_difference =
+                compareOutputs(referenceEdges, processedFrame);
+
+            std::cout << "\nGrayscale correctness:\n";
+            printDifference(gray_difference);
+
+            std::cout << "\nSobel correctness:\n";
+            printDifference(sobel_difference);
+
+            if (gray_difference.pixels != 0 ||
+                sobel_difference.pixels != 0) {
+                outputs_match = false;
+            }
         }
 
-        std::cout << "Intermediate storage: baseline=" << input_pixels
-                  << " bytes; streaming=" << 3 * width << " bytes\n"
-                  << "Input=" << 3 * input_pixels << " bytes; output=" << output_pixels << " bytes\n"
-                  << "Baseline ideal minimum pixel bytes/frame=" << 5 * input_pixels + output_pixels
-                  << "; source-level pixel accesses=" << 4 * input_pixels + 10 * output_pixels << '\n'
-                  << "Measured: grayscale + Sobel only. Verification storage is extra.\n";
+        std::cout << std::fixed << std::setprecision(3); // Only track 4 decimal points of precision
+        // Original comment retained; setprecision(3) prints 3 decimal places.
 
-        // Close window and free memory
-        cv::destroyAllWindows();
-        cap.release();
-        if (stop) {
+        if (show_video) {
+            double FPS = 1000.0 / frame_elapsed_ms;
+
+            std::cout << "Gray: " << gray_frame_ms
+                      << " ms\tSobel: " << sobel_frame_ms
+                      << " ms\tTotal: " << frame_elapsed_ms
+                      << " ms\tFPS: " << FPS << std::endl;
+
+            cv::imshow("Lab5: Sobel Filter Output", processedFrame);
+        }
+
+        // Add to the total values after displaying the latest frame
+        num_frames_processed++;
+        total_gray_ms += gray_frame_ms;
+        total_sobel_ms += sobel_frame_ms;
+        total_elapsed_ms += frame_elapsed_ms;
+
+        if (show_video && cv::waitKey(1) >= 0) {
             break;
         }
     }
 
-    if (!all_outputs_match) {
+    if (num_frames_processed == 0) {
+        std::cout << "Error: No frames were processed." << std::endl;
+        return 1;
+    }
+
+    // Print avg values for FPS Gray and sobel
+    double average_gray_ms =
+        total_gray_ms / num_frames_processed;
+
+    double average_sobel_ms =
+        total_sobel_ms / num_frames_processed;
+
+    double average_total_ms =
+        total_elapsed_ms / num_frames_processed;
+
+    double average_FPS =
+        1000.0 / average_total_ms;
+
+    std::cout << "\n--- Lab 5 Results ---\n"
+              << "Resolution: " << width << " x " << height
+              << "\nFrames processed: " << num_frames_processed
+              << "\nAverage grayscale time: " << average_gray_ms << " ms"
+              << "\nAverage Sobel time: " << average_sobel_ms << " ms"
+              << "\nAverage combined time: " << average_total_ms << " ms"
+              << "\nProcessing FPS: " << average_FPS
+              << std::endl;
+
+    // Close window and free memory
+    cv::destroyAllWindows();
+    cap.release();
+
+    if (!outputs_match) {
         return 2;
     }
+
     return 0;
 }
