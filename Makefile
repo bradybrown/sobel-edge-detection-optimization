@@ -1,5 +1,5 @@
 CXX      := g++
-TARGET_NAME := lab4_sobel
+TARGET_NAME := lab5_sobel
 
 BUILD_DIR := build
 TARGET    := $(BUILD_DIR)/$(TARGET_NAME)
@@ -12,7 +12,7 @@ LDLIBS   := $(shell pkg-config --libs opencv4)
 SRCS := main.cpp sobel_filter.cpp
 HEADERS := sobel_filter.hpp benchmark_utils.hpp
 
-.PHONY: all clean traversal pixel_access
+.PHONY: all clean
 
 all: $(TARGET)
 
@@ -23,14 +23,8 @@ $(TARGET): $(SRCS) $(HEADERS) | $(BUILD_DIR)
 $(BUILD_DIR):
 	mkdir -p $(BUILD_DIR)
 
-# Lab 4, Part 2: Independent standard C++ traversal experiment.
-traversal: $(BUILD_DIR)/trav
-
 $(BUILD_DIR)/trav: traversal.cpp | $(BUILD_DIR)
 	$(CXX) $(CXXFLAGS) traversal.cpp -o $@
-
-# Lab 4, Part 3: Independent Sobel-access experiment, without streaming.
-pixel_access: $(BUILD_DIR)/pixel_access
 
 $(BUILD_DIR)/pixel_access: pixel_access.cpp sobel_filter.cpp $(HEADERS) | $(BUILD_DIR)
 	$(CXX) $(CPPFLAGS) $(CXXFLAGS) pixel_access.cpp sobel_filter.cpp -o $@ $(LDLIBS)
