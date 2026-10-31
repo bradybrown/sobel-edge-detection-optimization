@@ -1,18 +1,19 @@
 /************************************************************************
  * File: sobel_filter.cpp
  * 
- * Description: This will store the functions:
- *              - applySobel(): That applies the sobel filter to an image
+ * Description: This contains the functions:
+ *              - applySobel(): Sobel implementation with .at()
  *              - makeGrayscale(): Converts RGB image into a grayscale image 
  *                         based on the ITU-R recommended algorithm
+ * 
+ *              - applySobelPtr(): *CURRENTLY IN USE* 
+ *                         Sobel implementation with .at()
+ *              - makeGrayscalePtr(): *CURRENTLY IN USE*  
+ *                         Same as other grayscale func, but with faster opencv 
+ *                         pixel access
+ * 
  * Author: Brady Brown & Aram Sodhi
  * 
- * Revisions: 
- *      - First version | 9/10/26: Implemented grayscale with the floating
- *                         floating point values of the ITU-R. Implemented 
- *                         sobel filter with a gradient magnitude 
- *                         calculated with sqrt(Gx^2 + Gy^2)
- *      
 *************************************************************************/
 
 #include <algorithm>
