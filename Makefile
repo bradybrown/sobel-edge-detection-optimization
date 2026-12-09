@@ -1,8 +1,8 @@
 CXX = g++
 INC = -I/usr/include/opencv4
 LDLIBS = $(shell pkg-config --libs opencv4)
-SRCS = bench.cpp grayscale.cpp sobel.cpp parallel.cpp pool.cpp
-HDRS = grayscale.hpp sobel.hpp parallel.hpp pool.hpp
+SRCS = bench.cpp grayscale.cpp sobel.cpp parallel.cpp pool.cpp parallel_tiles.cpp
+HDRS = grayscale.hpp sobel.hpp parallel.hpp pool.hpp parallel_tiles.hpp
 
 # original: scalar reference, no compiler optimization, sobel using .at() pixel access
 FLAGS_ORIG = -O0 -Wall -pthread -DIMPL_ORIGINAL

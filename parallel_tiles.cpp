@@ -1,4 +1,4 @@
-#include "parallel.hpp"
+#include "parallel_tiles.hpp"
 #include "grayscale.hpp"
 #include "sobel.hpp"
 #include <thread>
@@ -7,14 +7,16 @@
 
 // 1 = full-width streaming, 2 = half-width tiled streaming.
 // Rebuild after changing this value.
-static constexpr int TILES_PER_BAND = 2;
+#ifndef TILES_PER_BAND
+#define TILES_PER_BAND 2
+#endif
 
 static_assert(TILES_PER_BAND == 1 || TILES_PER_BAND == 2,
               "Choose one or two tiles per band.");
 
 // Job of one thread - stream each tile through a private three-row
 // grayscale buffer, then write its sobel output rows
-static void worker_tiles(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int r0, int r1) {
+void worker_tiles(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int r0, int r1) {
     if (r0 >= r1) return;
 
     // Divide the OUTPUT width. Round up to handle odd widths.
@@ -33,7 +35,7 @@ static void worker_tiles(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int
             strip.ptr<uchar>(1),
             strip.ptr<uchar>(2)
         };
-`
+
         // Convert the first two required rows for this band and tile.
         // c0 offsets the source pointer by whole BGR pixels.
         grayRow(color.ptr<cv::Vec3b>(r0) + c0, line[0], inputCols);
