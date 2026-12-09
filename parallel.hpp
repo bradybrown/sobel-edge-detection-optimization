@@ -5,6 +5,7 @@
 #include <vector>
 
 using Kernel = void(*)(const cv::Mat& color, cv::Mat& out, cv::Mat& scratch, int r0, int r1);
+using AllocFn = void(*)(std::vector<cv::Mat>& strips, int nThreads, int rows, int cols); 
 
 // Computes first Sobel output row opened by thread t (out of n threads)
 // Thread t owns [stripBegin(t), stripBegin(t+1)]

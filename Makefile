@@ -9,7 +9,7 @@ FLAGS_ORIG = -O0 -Wall -pthread -DIMPL_ORIGINAL
 # optimized: Lab 6 strip pipeline, row ptrs, threads chosen at run time
 FLAGS_OPT = -O3 -Wall -pthread
 
-all: sobel_original sobel_optimized sobel_pool sobel_tiles
+all: sobel_original sobel_optimized sobel_pool sobel_tiles sobel_combined
 
 sobel_original: $(SRCS) $(HDRS)
 	$(CXX) $(FLAGS_ORIG) $(INC) $(SRCS) -o $@ $(LDLIBS)
@@ -22,6 +22,8 @@ sobel_pool: $(SRCS) $(HDRS)
 
 sobel_tiles: $(SRCS) $(HDRS)
 	$(CXX) $(FLAGS_OPT) -DIMPL_TILES $(INC) $(SRCS) -o $@ $(LDLIBS)
+sobel_combined: $(SRCS) $(HDRS)
+	$(CXX) $(FLAGS_OPT) -DIMPL_COMBINED $(INC) $(SRCS) -o $@ $(LDLIBS)
 
 clean:
-	rm -f sobel_original sobel_optimized sobel_pool sobel_tiles
+	rm -f sobel_original sobel_optimized sobel_pool sobel_tiles sobel_combined

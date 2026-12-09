@@ -20,6 +20,8 @@ const char* CONFIG = "original";
 const char* CONFIG = "pool";
 #elif defined(IMPL_TILES)
 const char* CONFIG = "tiles";
+#elif defined(IMPL_COMBINED)
+const char* CONFIG = "combined";
 #else
 const char* CONFIG = "optimized";
 #endif
@@ -81,10 +83,12 @@ int main(int argc, char** argv) {
 #ifdef IMPL_ORIGINAL
 	cv::Mat gray(color.rows, color.cols, CV_8UC1);
 #elif defined(IMPL_POOL)
-	WorkerPool pool(threads, color.rows, color.cols); // threads created once here (outside of any timing)
+	WorkerPool pool(threads, color.rows, color.cols, worker, allocStrips); // threads created once here (outside of any timing)
 #elif defined(IMPL_TILES)
 	std::vector<cv::Mat> strips;
 	allocStrips_tiles(strips, threads, color.rows, color.cols);
+#elif defined(IMPL_COMBINED)
+	WorkerPool pool(threads, color.rows, color.cols, worker_tiles, allocStrips_tiles);
 #else
 	std::vector<cv::Mat> strips;
 	allocStrips(strips, threads, color.rows, color.cols);
@@ -96,7 +100,7 @@ int main(int argc, char** argv) {
 #ifdef IMPL_ORIGINAL
 		convertToGrayscale(color, gray); // full grayscale frame
 		sobelAt(gray, out); // .at() sobel on the full frame
-#elif defined(IMPL_POOL)
+#elif defined(IMPL_POOL) || defined(IMPL_COMBINED)
 		pool.run(color, out);
 #elif defined(IMPL_TILES)
 		pipelineParallel(color, out, threads, strips, worker_tiles);
