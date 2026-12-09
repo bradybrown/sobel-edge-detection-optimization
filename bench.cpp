@@ -11,12 +11,15 @@
 #include "grayscale.hpp"
 #include "sobel.hpp"
 #include "parallel.hpp"
+#include "parallel_tiles.hpp"
 #include "pool.hpp"
 
 #if defined(IMPL_ORIGINAL)
 const char* CONFIG = "original";
 #elif defined(IMPL_POOL)
 const char* CONFIG = "pool";
+#elif defined(IMPL_TILES)
+const char* CONFIG = "tiles";
 #else
 const char* CONFIG = "optimized";
 #endif
@@ -79,6 +82,9 @@ int main(int argc, char** argv) {
 	cv::Mat gray(color.rows, color.cols, CV_8UC1);
 #elif defined(IMPL_POOL)
 	WorkerPool pool(threads, color.rows, color.cols); // threads created once here (outside of any timing)
+#elif defined(IMPL_TILES)
+	std::vector<cv::Mat> strips;
+	allocStrips_tiles(strips, threads, color.rows, color.cols);
 #else
 	std::vector<cv::Mat> strips;
 	allocStrips(strips, threads, color.rows, color.cols);
@@ -92,8 +98,10 @@ int main(int argc, char** argv) {
 		sobelAt(gray, out); // .at() sobel on the full frame
 #elif defined(IMPL_POOL)
 		pool.run(color, out);
+#elif defined(IMPL_TILES)
+		pipelineParallel(color, out, threads, strips, worker_tiles);
 #else
-		pipelineParallel(color, out, threads, strips); // fused strips and N threads
+		pipelineParallel(color, out, threads, strips, worker); // fused strips and N threads
 #endif
 	}
 	auto t1 = std::chrono::steady_clock::now();

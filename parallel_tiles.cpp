@@ -77,17 +77,3 @@ void allocStrips_tiles(std::vector<cv::Mat>& strips, int nThreads, int rows, int
     }
 }
 
-void pipelineParallel_tiles(const cv::Mat& color, cv::Mat& out, int nThreads, std::vector<cv::Mat>& strips) {
-    CV_Assert(nThreads >= 1 && color.type() == CV_8UC3 && (int)strips.size() == nThreads);
-    int outRows = out.rows;
-    std::vector<std::thread> pool;
-    pool.reserve(nThreads - 1);
-    for (int t = 0; t < nThreads - 1; t++)
-        pool.emplace_back(worker_tiles, std::cref(color), std::ref(out), std::ref(strips[t]), stripBegin(t, nThreads, outRows), stripBegin(t + 1, nThreads, outRows));
-
-    // main thread does last strip itself instead of sitting idle waiting
-    int last = nThreads - 1;
-    worker_tiles(color, out, strips[last], stripBegin(last, nThreads, outRows), outRows);
-
-    for (auto& th : pool) th.join();
-}
