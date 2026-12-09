@@ -10,6 +10,7 @@ inline int stripBegin(int t, int n, int outRows) {
 	return (int)(long long)t * outRows / n;
 }
 
+void worker(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int r0, int r1);
 void allocStrips(std::vector<cv::Mat>& strips, int nThreads, int rows, int cols);
 void pipelineParallel(const cv::Mat&color, cv::Mat& out, int nThreads, std::vector<cv::Mat>& strips);
 

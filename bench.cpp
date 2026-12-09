@@ -4,16 +4,41 @@
 #include <string>
 #include <vector>
 #include <cstdlib>
+#include <cstdint>
+#include <stdexcept>
+#include <chrono>
 
 #include "grayscale.hpp"
 #include "sobel.hpp"
 #include "parallel.hpp"
+#include "pool.hpp"
 
-#ifdef IMPL_ORIGINAL
+#if defined(IMPL_ORIGINAL)
 const char* CONFIG = "original";
+#elif defined(IMPL_POOL)
+const char* CONFIG = "pool";
 #else
 const char* CONFIG = "optimized";
 #endif
+
+std::uint64_t checksum(const cv::Mat& image) {
+	if (image.type() != CV_8UC1) {
+		throw std::invalid_argument("checksum expects a CV_8UC1 image");
+	}
+
+	std::uint64_t hash = 14695981039346656037ULL;
+	constexpr std::uint64_t prime = 1099511628211ULL;
+
+	for (int y = 0; y < image.rows; ++y) {
+		const std::uint8_t* row = image.ptr<std::uint8_t>(y);
+		for (int x = 0; x < image.cols; ++x) {
+			hash ^= row[x];
+			hash *= prime;
+		}
+	}
+
+	return hash;
+}
 
 int main(int argc, char** argv) {
 	// parse args
@@ -33,6 +58,7 @@ int main(int argc, char** argv) {
 			return 2;
 		}
 	}
+
 	if (iterations < 1 || threads < 1) {
 		std::cerr << "iterations and threads must be >= 1\n";
 		return 2;
@@ -51,29 +77,35 @@ int main(int argc, char** argv) {
 	cv::Mat out(color.rows - 2, color.cols - 2, CV_8UC1, cv::Scalar(0));
 #ifdef IMPL_ORIGINAL
 	cv::Mat gray(color.rows, color.cols, CV_8UC1);
+#elif defined(IMPL_POOL)
+	WorkerPool pool(threads, color.rows, color.cols); // threads created once here (outside of any timing)
 #else
 	std::vector<cv::Mat> strips;
 	allocStrips(strips, threads, color.rows, color.cols);
 #endif
 
 	// repeated processing loop, kernel work only
+	auto t0 = std::chrono::steady_clock::now();
 	for (int it = 0; it < iterations; it++) {
 #ifdef IMPL_ORIGINAL
 		convertToGrayscale(color, gray); // full grayscale frame
 		sobelAt(gray, out); // .at() sobel on the full frame
+#elif defined(IMPL_POOL)
+		pool.run(color, out);
 #else
 		pipelineParallel(color, out, threads, strips); // fused strips and N threads
 #endif
 	}
+	auto t1 = std::chrono::steady_clock::now();
+	double msPerFrame = std::chrono::duration<double, std::milli>(t1 - t0).count() / iterations;
 
 	// after the loop print out the results
-	double checksum = cv::sum(out)[0];
-	std::cout << std::fixed;
-	std::cout.precision(0);
-	std::cout << "config=" << CONFIG
+	std::uint64_t hash = checksum(out);
+	std::cout << "version=" << CONFIG
 		  << " threads=" << threads
 		  << " iterations=" << iterations
-		  << " checksum=" << checksum << "\n";
+		  << " checksum=" << hash
+		  << " ms_per_frame=" << msPerFrame << "\n";
 
 	if (!dumpPath.empty()) cv::imwrite(dumpPath, out);
 	return 0;

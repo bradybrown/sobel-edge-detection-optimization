@@ -1,15 +1,15 @@
 CXX = g++
 INC = -I/usr/include/opencv4
 LDLIBS = $(shell pkg-config --libs opencv4)
-SRCS = bench.cpp grayscale.cpp sobel.cpp parallel.cpp
-HDRS = grayscale.hpp sobel.hpp parallel.hpp
+SRCS = bench.cpp grayscale.cpp sobel.cpp parallel.cpp pool.cpp
+HDRS = grayscale.hpp sobel.hpp parallel.hpp pool.hpp
 
 # original: scalar reference, no compiler optimization, sobel using .at() pixel access
 FLAGS_ORIG = -O0 -Wall -pthread -DIMPL_ORIGINAL
 # optimized: Lab 6 strip pipeline, row ptrs, threads chosen at run time
 FLAGS_OPT = -O3 -Wall -pthread
 
-all: sobel_original sobel_optimized
+all: sobel_original sobel_optimized sobel_pool
 
 sobel_original: $(SRCS) $(HDRS)
 	$(CXX) $(FLAGS_ORIG) $(INC) $(SRCS) -o $@ $(LDLIBS)
@@ -17,5 +17,8 @@ sobel_original: $(SRCS) $(HDRS)
 sobel_optimized: $(SRCS) $(HDRS)
 	$(CXX) $(FLAGS_OPT) $(INC) $(SRCS) -o $@ $(LDLIBS)
 
+sobel_pool: $(SRCS) $(HDRS)
+	$(CXX) $(FLAGS_OPT) -DIMPL_POOL $(INC) $(SRCS) -o $@ $(LDLIBS)
+
 clean:
-	rm -f sobel_original sobel_optimized
+	rm -f sobel_original sobel_optimized sobel_pool

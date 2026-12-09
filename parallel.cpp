@@ -5,7 +5,7 @@
 #include <functional>
 
 // Job of one thread - grayscale its strip and put into private buffer then sobel output rows
-static void worker(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int r0, int r1) {
+void worker(const cv::Mat& color, cv::Mat& out, cv::Mat& strip, int r0, int r1) {
         if (r0 >= r1) return;
         int cols = color.cols;
 
