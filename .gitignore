@@ -11,3 +11,8 @@ sobel
 # Misc
 build/
 *.txt
+
+sobel_original
+sobel_optimized
+sobel_pool
+sobel_combined
