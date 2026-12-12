@@ -2,3 +2,9 @@ BEFORE t1 23:43:47 temp=40.9'C throttled=0x0
 AFTER  t1 23:44:39 temp=45.2'C throttled=0x0
 BEFORE t2 23:46:35 temp=43.8'C throttled=0x0
 AFTER  t2 23:47:18 temp=46.7'C throttled=0x0
+BEFORE t3 23:48:45 temp=43.8'C throttled=0x0
+AFTER  t3 23:49:29 temp=47.2'C throttled=0x0
+BEFORE t4 23:50:55 temp=44.3'C throttled=0x0
+AFTER  t4 23:51:44 temp=47.7'C throttled=0x0
+BEFORE t8 23:53:08 temp=45.7'C throttled=0x0
+AFTER  t8 23:54:06 temp=47.7'C throttled=0x0
