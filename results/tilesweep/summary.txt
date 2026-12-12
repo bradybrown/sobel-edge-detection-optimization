@@ -1,0 +1,3 @@
+tiles  median_ms  min_ms   max_ms   vs_t1    IPC   instr/f_M  refs/f_M   miss/f_K  correctness
+1      9.441      9.431    9.568    1.000    0.63  42.52      9.77       391.8     PASS
+2      11.643     11.586   11.789   0.811    0.54  43.27      9.97       437.9     PASS

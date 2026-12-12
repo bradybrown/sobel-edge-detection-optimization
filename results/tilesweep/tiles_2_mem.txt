@@ -1,0 +1,15 @@
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.7309
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=13.4679
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=13.2759
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.5852
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.4634
+
+ Performance counter stats for './sobel_combined_t2 --iterations 250 --threads 4 --input results/correctness/images/frame4k_3840x2160.png' (5 runs):
+
+       109,200,031      l1d_cache_refill:u                                                      ( +-  1.74% )
+       132,961,460      l2d_cache_refill:u                                                      ( +-  0.34% )
+        17,909,778      l2d_cache_wb:u                                                          ( +-  2.15% )
+       672,185,790      bus_access:u                                                            ( +-  0.36% )
+
+             4.164 +- 0.112 seconds time elapsed  ( +-  2.68% )
+

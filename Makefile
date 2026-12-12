@@ -25,5 +25,10 @@ sobel_tiles: $(SRCS) $(HDRS)
 sobel_combined: $(SRCS) $(HDRS)
 	$(CXX) $(FLAGS_OPT) -DIMPL_COMBINED $(INC) $(SRCS) -o $@ $(LDLIBS)
 
+# tile-count sweep: make sobel_combined_t3 -> combined with 3 tiles per band
+sobel_combined_t%: $(SRCS) $(HDRS)
+	$(CXX) $(FLAGS_OPT) -DIMPL_COMBINED -DTILES_PER_BAND=$* $(INC) $(SRCS) -o $@ $(LDLIBS)
+
+
 clean:
-	rm -f sobel_original sobel_optimized sobel_pool sobel_tiles sobel_combined
+	rm -f sobel_original sobel_optimized sobel_pool sobel_tiles sobel_combined sobel_combined_t*

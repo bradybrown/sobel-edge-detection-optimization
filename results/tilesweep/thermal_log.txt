@@ -1,0 +1,4 @@
+BEFORE t1 23:43:47 temp=40.9'C throttled=0x0
+AFTER  t1 23:44:39 temp=45.2'C throttled=0x0
+BEFORE t2 23:46:35 temp=43.8'C throttled=0x0
+AFTER  t2 23:47:18 temp=46.7'C throttled=0x0

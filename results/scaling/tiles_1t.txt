@@ -1,0 +1,18 @@
+version=tiles threads=1 iterations=250 checksum=14409462579297467487 ms_per_frame=20.8277
+version=tiles threads=1 iterations=250 checksum=14409462579297467487 ms_per_frame=21.274
+version=tiles threads=1 iterations=250 checksum=14409462579297467487 ms_per_frame=20.902
+version=tiles threads=1 iterations=250 checksum=14409462579297467487 ms_per_frame=20.7537
+version=tiles threads=1 iterations=250 checksum=14409462579297467487 ms_per_frame=21.2332
+
+ Performance counter stats for './sobel_tiles --iterations 250 --threads 1 --input /home/aram-raspi/Desktop/FinalProject/frame4k.png' (5 runs):
+
+     6,318,214,297      task-clock                       #    0.997 CPUs utilized               ( +-  0.58% )
+    11,107,928,764      cycles:u                                                                ( +-  0.50% )
+    10,809,133,142      instructions:u                   #    0.97  insn per cycle              ( +-  0.00% )
+     2,489,806,356      cache-references:u                                                      ( +-  0.00% )
+       108,718,051      cache-misses:u                   #    4.37% of all cache refs           ( +-  3.93% )
+               201      context-switches                 #   31.813 /sec                        ( +- 70.44% )
+                 0      cpu-migrations                   #    0.000 /sec                      
+
+            6.3341 +- 0.0389 seconds time elapsed  ( +-  0.61% )
+

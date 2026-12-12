@@ -1,0 +1,18 @@
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.4853
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.5167
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.5595
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.4965
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.3413
+
+ Performance counter stats for './sobel_combined --iterations 250 --threads 4 --input /home/aram-raspi/Desktop/FinalProject/frame4k.png' (5 runs):
+
+    11,553,903,814      task-clock                       #    2.928 CPUs utilized               ( +-  0.33% )
+    20,178,941,526      cycles:u                                                                ( +-  0.34% )
+    10,816,714,047      instructions:u                   #    0.54  insn per cycle              ( +-  0.00% )
+     2,491,832,803      cache-references:u                                                      ( +-  0.00% )
+       109,083,209      cache-misses:u                   #    4.38% of all cache refs           ( +-  1.71% )
+             2,525      context-switches                 #  218.541 /sec                        ( +-  3.39% )
+                31      cpu-migrations                   #    2.683 /sec                        ( +-  7.80% )
+
+            3.9461 +- 0.0108 seconds time elapsed  ( +-  0.27% )
+

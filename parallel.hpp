@@ -8,7 +8,7 @@ using Kernel = void(*)(const cv::Mat& color, cv::Mat& out, cv::Mat& scratch, int
 using AllocFn = void(*)(std::vector<cv::Mat>& strips, int nThreads, int rows, int cols); 
 
 // Computes first Sobel output row opened by thread t (out of n threads)
-// Thread t owns [stripBegin(t), stripBegin(t+1)]
+// Thread t owns output rows [stripBegin(t), stripBegin(t+1))  (end exclusive)
 inline int stripBegin(int t, int n, int outRows) {
 	return (int)(long long)t * outRows / n;
 }

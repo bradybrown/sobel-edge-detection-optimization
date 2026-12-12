@@ -1,0 +1,1 @@
+version=combined threads=4 mode=video display=1 frames=3614 wall_s=300.022 end_to_end_fps=12.0458 proc_ms_per_frame=16.8033 proc_fps=59.5121 display_ms_per_frame=15.9532 last_frame_checksum=14000965446012307367

@@ -1,0 +1,16 @@
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=9.44145
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=9.44013
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=9.47529
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=9.56823
+version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=9.4313
+
+ Performance counter stats for './sobel_combined_t1 --iterations 250 --threads 4 --input results/correctness/images/frame4k_3840x2160.png' (5 runs):
+
+     9,662,939,881      task-clock:u                     #    2.801 CPUs utilized               ( +-  0.14% )
+    16,830,690,628      cycles:u                         #    1.742 GHz                         ( +-  0.19% )
+    10,629,869,780      instructions:u                   #    0.63  insn per cycle              ( +-  0.00% )
+     2,442,231,813      cache-references:u               #  252.742 M/sec                       ( +-  0.00% )
+        97,959,804      cache-misses:u                   #    4.01% of all cache refs           ( +-  1.91% )
+
+           3.45040 +- 0.00630 seconds time elapsed  ( +-  0.18% )
+

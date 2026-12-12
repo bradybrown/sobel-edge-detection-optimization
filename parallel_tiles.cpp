@@ -5,14 +5,13 @@
 #include <functional>
 #include <algorithm>
 
-// 1 = full-width streaming, 2 = half-width tiled streaming.
-// Rebuild after changing this value.
+// Number of column tiles per band (1 = full-width streaming, no column split)
+// Set at build time with -DTILES_PER_BAND=N; default 2
 #ifndef TILES_PER_BAND
 #define TILES_PER_BAND 2
 #endif
 
-static_assert(TILES_PER_BAND == 1 || TILES_PER_BAND == 2,
-              "Choose one or two tiles per band.");
+static_assert(TILES_PER_BAND >= 1, "TILES_PER_BAND must be at least 1.");
 
 // Job of one thread - stream each tile through a private three-row
 // grayscale buffer, then write its sobel output rows

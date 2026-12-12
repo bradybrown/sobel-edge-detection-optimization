@@ -1,88 +1,153 @@
-# Lab 7 - Performance Counters for Grayscale + Sobel
+# CPE 4420 Final Project: Optimizing Grayscale + Sobel on the Raspberry Pi 4
 
 Aram Sodhi and Brady Brown
 
+Grayscale conversion + 3x3 Sobel edge detection on 4K (3840x2160) frames from *Big Buck Bunny* (4K, 60 fps),
+optimized with two architectural changes:
+
+1. **Persistent worker threads** (`pool.cpp`): threads are created once and reused every frame,
+   instead of being created and joined per frame.
+2. **Streaming + width-only cache tiling** (`parallel_tiles.cpp`): each thread streams its band through a
+   rotating 3-row grayscale buffer (optionally split into column tiles) instead of converting its whole
+   ~2 MB strip to grayscale first.
+
 ## Platform
-Raspberry Pi 4 Model B Rev 1.4 (4x Cortex-A72), Debian 13 (trixie), kernel 6.18.60+rpt-rpi-v8,
-g++ 14.2.0, perf 6.18.60, OpenCV 4.10.0. Full record in `results/system.txt`.
+
+Raspberry Pi 4 Model B Rev 1.4, 8 GB, 4x Cortex-A72 @ 1.8 GHz (stock clock), Debian 13 (trixie),
+kernel 6.18.60+rpt-rpi-v8, g++ 14.2.0, perf 6.18.60, OpenCV 4.10.0.
 
 ## Dependencies
-g++ (C++17), OpenCV 4 (`libopencv-dev`), pkg-config, pthreads, `linux-perf`.
+
+```
+sudo apt install g++ make pkg-config libopencv-dev linux-perf ffmpeg xvfb
+```
 
 ## Build
-```
-make
-```
-Builds two executables from the same sources:
-
-| Executable | Flags | Kernel |
-|---|---|---|
-| `sobel_original` | `-O0 -Wall -pthread -DIMPL_ORIGINAL` | full-frame `convertToGrayscale` + `sobelAt` (`.at()` access), single-threaded |
-| `sobel_optimized` | `-O3 -Wall -pthread` | `pipelineParallel`: per-strip grayscale + `sobelRow` (row pointers), N threads |
-
-Both also use `-I/usr/include/opencv4` and `pkg-config --libs opencv4`.
-
-Build the comparison tool with:
-```
-g++ -O2 -I/usr/include/opencv4 compare.cpp -o compare $(pkg-config --libs opencv4)
-```
-
-## Benchmark usage
-```
-./sobel_original  --iterations N [--threads 1] [--input frame.png] [--dump out.png]
-./sobel_optimized --iterations N [--threads T] [--input frame.png] [--dump out.png]
-```
-The frame is loaded once before the loop, buffers are allocated once, and the loop runs only the
-grayscale + Sobel kernel. The checksum (`cv::sum` of the output) is printed once after the loop.
-
-## Correctness
-```
-./sobel_original  --iterations 1 --threads 1 --dump results/correctness/original.png
-./sobel_optimized --iterations 1 --threads 1 --dump results/correctness/opt1t.png
-./sobel_optimized --iterations 1 --threads 2 --dump results/correctness/opt2t.png
-./sobel_optimized --iterations 1 --threads 4 --dump results/correctness/opt4t.png
-./sobel_optimized --iterations 1 --threads 8 --dump results/correctness/opt8t.png
-./compare results/correctness/original.png results/correctness/<each>.png
-```
-Results: `results/correctness/checksums.txt` and `results/correctness/image_diff.txt`.
-
-## Performance counter runs
-All runs: 500 iterations, `-r 5`, one untimed warm-up run per configuration first,
-temperature/throttle check before and after each configuration (`vcgencmd measure_temp; vcgencmd get_throttled`,
-logged in `results/thermal_log.txt`). Order: original, 1T, 2T, 4T, 8T.
-
-`perf_event_paranoid` was 2 for the original and optimized-1T Sets A and B, then set to 1
-(`sudo sysctl kernel.perf_event_paranoid=1`) before optimized-1T Set C and all later runs, and restored to 2 afterward.
 
 ```
-# original
-perf stat -r 5 -e cycles:u,instructions:u -- ./sobel_original --iterations 500 --threads 1 > results/original_cycles_instructions.txt 2>&1
-perf stat -r 5 -e cache-references:u,cache-misses:u -- ./sobel_original --iterations 500 --threads 1 > results/original_cache.txt 2>&1
-
-# optimized-1T
-perf stat -r 5 -e cycles:u,instructions:u -- ./sobel_optimized --iterations 500 --threads 1 > results/optimized_1t_cycles_instructions.txt 2>&1
-perf stat -r 5 -e cache-references:u,cache-misses:u -- ./sobel_optimized --iterations 500 --threads 1 > results/optimized_1t_cache.txt 2>&1
-perf stat -r 5 -e task-clock,context-switches,cpu-migrations,page-faults -- ./sobel_optimized --iterations 500 --threads 1 > results/optimized_1t_os_activity.txt 2>&1
-
-# optimized-2T
-perf stat -r 5 -e cycles:u,instructions:u -- ./sobel_optimized --iterations 500 --threads 2 > results/optimized_2t_cycles_instructions.txt 2>&1
-perf stat -r 5 -e task-clock,context-switches,cpu-migrations,page-faults -- ./sobel_optimized --iterations 500 --threads 2 > results/optimized_2t_os_activity.txt 2>&1
-
-# optimized-4T
-perf stat -r 5 -e cycles:u,instructions:u -- ./sobel_optimized --iterations 500 --threads 4 > results/optimized_4t_cycles_instructions.txt 2>&1
-perf stat -r 5 -e task-clock,context-switches,cpu-migrations,page-faults -- ./sobel_optimized --iterations 500 --threads 4 > results/optimized_4t_os_activity.txt 2>&1
-
-# optimized-8T
-perf stat -r 5 -e cycles:u,instructions:u -- ./sobel_optimized --iterations 500 --threads 8 > results/optimized_8t_cycles_instructions.txt 2>&1
-perf stat -r 5 -e task-clock,context-switches,cpu-migrations,page-faults -- ./sobel_optimized --iterations 500 --threads 8 > results/optimized_8t_os_activity.txt 2>&1
+make            # builds all five versions below
+make clean
 ```
 
-## Files
-- Source: `bench.cpp`, `grayscale.cpp/.hpp`, `sobel.cpp/.hpp`, `parallel.cpp/.hpp`, `compare.cpp`, `Makefile`
-- Input: `frame.png` (1920x1080)
-- `results/system.txt` - uname, lscpu, g++ and perf versions
-- `results/perf_list.txt`, `results/perf_events_check.txt`, `results/perf_access_test.txt` - event availability and access test
-- `results/*_cycles_instructions.txt`, `*_cache.txt`, `*_os_activity.txt` - raw perf stat output (Sets A, B, C)
-- `results/thermal_log.txt` - temperature and throttling before/after each configuration
-- `results/hypothesis.txt` - hypothesis written before counter collection
-- `results/correctness/` - checksums, image diffs, output images
+Every version is built from the same sources; a compile-time flag picks the **runner** (how threads are
+managed) and the **kernel** (what each thread does with its band of output rows `[r0, r1)`).
+
+| Executable | Flags | Runner | Kernel | Role |
+|---|---|---|---|---|
+| `sobel_original` | `-O0 -DIMPL_ORIGINAL` | none (1 thread) | full-frame grayscale, then `.at()` Sobel | correctness reference |
+| `sobel_optimized` | `-O3` | `pipelineParallel` (create/join each frame) | `worker` (full grayscale strip) | baseline (Lab 7) |
+| `sobel_pool` | `-O3 -DIMPL_POOL` | `WorkerPool` (persistent) | `worker` | change 1 only |
+| `sobel_tiles` | `-O3 -DIMPL_TILES` | `pipelineParallel` | `worker_tiles` (3-row streaming) | change 2 only |
+| `sobel_combined` | `-O3 -DIMPL_COMBINED` | `WorkerPool` | `worker_tiles` | **final version** |
+
+All builds use `-Wall -pthread`. Tiles per band defaults to 2; `make sobel_combined_tN` builds the combined
+version with N tiles per band (`-DTILES_PER_BAND=N`), used only for the tile sweep.
+
+## Running
+
+```
+# benchmark mode: load one frame, process it N times, print time per frame and FNV-1a checksum
+./sobel_combined --iterations 250 --threads 4 --input results/correctness/images/frame4k_3840x2160.png [--dump out.png]
+
+# video mode: decode + process (+ display) the video for S seconds or until it ends
+./sobel_combined --video bbb_sunflower_2160p_60fps_normal.mp4 --threads 4 --seconds 300 --display
+```
+
+Benchmark output: `version=combined threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=11.50`.
+Only the processing loop is timed (image load, allocation and pool creation happen before the timer).
+The checksum is the 64-bit FNV-1a hash of the output given in the project instructions; the correct value for
+the 4K test frame is **14409462579297467487**.
+
+Video output reports `end_to_end_fps` (frames / wall time, includes decode + processing + display),
+`proc_ms_per_frame` / `proc_fps` (grayscale + Sobel only), and `display_ms_per_frame`.
+Press Esc in the window to stop early.
+
+The video is not in the repo (too large). Download `bbb_sunflower_2160p_60fps_normal.mp4` from the
+Blender Foundation's Big Buck Bunny downloads (http://distribution.bbb3d.renderfarming.net/video/mp4/).
+
+## Reproducing our results
+
+Run everything from the repo root, with nothing else running on the Pi.
+
+| Step | Command | Time | Output |
+|---|---|---|---|
+| 1. Correctness | `./correctness.sh` | ~2 min | `results/correctness/` |
+| 2. Thread scaling + counters | `sudo sysctl kernel.perf_event_paranoid=1`<br>`./scaling.sh`<br>`sudo sysctl kernel.perf_event_paranoid=2` | ~10 min | `results/scaling/` |
+| 3. Tile sweep + A72 memory events | `./tilesweep.sh` | ~10 min | `results/tilesweep/` |
+| 4. Reference timing | `for i in 1 2 3 4 5; do ./sobel_original --iterations 3 --input results/correctness/images/frame4k_3840x2160.png; done` | ~1 min | printed (median 2026 ms) |
+| 5. BBB video, 5 min with display | see below | 5 min | `results/bbb_combined_4t_display.txt` |
+
+Step 2 needs `perf_event_paranoid=1`, otherwise context-switch and migration counts read 0
+(the script checks this and stops). Step 3 only uses user-space events and runs at the default setting.
+
+Step 5 (our Pi has no monitor, so the window is drawn on a 4K virtual display with Xvfb):
+
+```
+vcgencmd measure_temp; vcgencmd get_throttled
+xvfb-run -a -s "-screen 0 3840x2160x24" ./sobel_combined --video bbb_sunflower_2160p_60fps_normal.mp4 \
+    --seconds 300 --display --threads 4 | tee results/bbb_combined_4t_display.txt
+vcgencmd measure_temp; vcgencmd get_throttled
+```
+
+## Where the results are and how to read them
+
+```
+results/
+├── correctness/
+│   ├── correctness_results.txt   every image x version x thread count: checksum, max_diff, diff_pixels, PASS/FAIL
+│   ├── images/                   test inputs: 4K BBB frame + 6 small/odd-sized crops (3x3 ... 1921x11)
+│   └── outputs/                  reference and combined-4T output for the 4K frame (others regenerated by the script)
+├── scaling/
+│   ├── summary.txt               ONE ROW PER CONFIG - start here (see columns below)
+│   ├── <version>_<N>t.txt        raw perf stat output (5 runs each) incl. every run's ms_per_frame and checksum
+│   └── thermal_log.txt           temperature / throttle status before and after each config
+├── tilesweep/
+│   ├── summary.txt               combined, 4 threads, 1/2/3/4/8 tiles per band
+│   ├── memory_events.txt         per-frame L1D refills, L2 refills, L2 writebacks, bus accesses (baseline vs each tile count)
+│   ├── correctness.txt           every tile count checked on all test images at 1/2/4/8 threads
+│   ├── t<N>_4t.txt, *_mem.txt    raw perf stat output
+│   └── thermal_log.txt
+├── bbb_combined_4t_display.txt   5-minute BBB video run (end-to-end FPS, processing and display time)
+├── bbb_thermal_log.txt           temperature before/after the video run
+└── times_per_frame.txt           per-frame time breakdown for the video run (decode / processing / display)
+```
+
+`scaling/summary.txt` columns:
+
+| Column | Meaning |
+|---|---|
+| `median_ms`, `min_ms`, `max_ms` | median and range of ms/frame over the 5 runs (from the program's own timer) |
+| `vs_base` | speedup vs the baseline (`sobel_optimized`) at the same thread count |
+| `IPC` | instructions per cycle |
+| `instr/f_M`, `cyc/f_M` | millions of user-space instructions / cycles per frame (perf mean of 5 runs / 250 iterations) |
+| `miss/f_K` | thousands of `cache-misses` per frame (on the A72 this counts L1D refills, including ones served from L2) |
+| `CPUs` | average cores busy (task-clock / wall time) |
+| `ctxsw`, `migr` | context switches and CPU migrations per run |
+| `checksums` | `OK` only if all 5 runs matched the reference checksum |
+
+## Key results (4K frame, 4 threads, median of 5 runs)
+
+| Version | ms/frame | Speedup vs baseline | Speedup vs reference |
+|---|---|---|---|
+| Reference (-O0, 1 thread) | 2026.16 | - | 1x |
+| Baseline | 14.71 | 1.00x | 138x |
+| Persistent pool | 14.63 | 1.01x | 138x |
+| Streaming/tiling | 11.86 | 1.24x | 171x |
+| **Combined** | **11.50** | **1.28x** | **176x** |
+
+Big Buck Bunny 4K60, combined, 4 threads, 300 s with display: **12.05 FPS end-to-end**, processing
+16.8 ms/frame (59.5 FPS). End-to-end FPS is limited by software H.264 decoding (~50 ms/frame); the Pi 4's
+hardware decoder only supports up to 1080p.
+
+## Source files
+
+| File | Contents |
+|---|---|
+| `bench.cpp` | argument parsing, benchmark and video loops, timer, FNV-1a checksum |
+| `grayscale.cpp/.hpp` | grayscale conversion (full frame and per row) |
+| `sobel.cpp/.hpp` | Sobel: `.at()` reference and row-pointer `sobelRow` |
+| `parallel.cpp/.hpp` | `Kernel`/`AllocFn` types, `stripBegin`, baseline `worker` kernel, `pipelineParallel` runner |
+| `parallel_tiles.cpp/.hpp` | `worker_tiles` streaming/tiling kernel and its buffer allocation |
+| `pool.cpp/.hpp` | `WorkerPool` persistent-thread runner (mutex, two condition variables, generation counter) |
+| `compare.cpp` | pixel-by-pixel comparison of two output images |
+| `correctness.sh`, `scaling.sh`, `tilesweep.sh` | measurement scripts (see above) |

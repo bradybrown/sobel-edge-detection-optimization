@@ -1,0 +1,15 @@
+version=optimized threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=15.3791
+version=optimized threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=16.4311
+version=optimized threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=15.347
+version=optimized threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=15.7207
+version=optimized threads=4 iterations=250 checksum=14409462579297467487 ms_per_frame=15.486
+
+ Performance counter stats for './sobel_optimized --iterations 250 --threads 4 --input results/correctness/images/frame4k_3840x2160.png' (5 runs):
+
+        79,805,844      l1d_cache_refill:u                                                      ( +-  0.29% )
+       145,382,226      l2d_cache_refill:u                                                      ( +-  0.18% )
+        12,452,808      l2d_cache_wb:u                                                          ( +-  0.85% )
+       848,529,521      bus_access:u                                                            ( +-  0.12% )
+
+            5.0172 +- 0.0480 seconds time elapsed  ( +-  0.96% )
+

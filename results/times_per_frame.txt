@@ -1,0 +1,5 @@
+decode: 50 ms/frame, 61% total
+processing: 16.8 ms/frame, 20% total
+display: 16.0 ms/frame, 19% total
+
+total: 83 ms/frame -> 12 FPS

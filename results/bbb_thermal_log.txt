@@ -1,0 +1,6 @@
+BEFORE bbb_combined_4t_display (5-min video run)
+temp=37.4'C
+throttled=0x0
+AFTER bbb_combined_4t_display
+temp=45.2'C
+throttled=0x0

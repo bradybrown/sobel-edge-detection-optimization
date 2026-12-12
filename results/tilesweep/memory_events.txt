@@ -1,0 +1,4 @@
+version    l1d_refill/f   l2d_refill/f   l2d_wb/f       bus_access/f  
+baseline   319223         581529         49811          3394118       
+tiles_1    385259         452061         66033          2486858       
+tiles_2    436800         531846         71639          2688743       
